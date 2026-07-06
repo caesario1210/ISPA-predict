@@ -333,28 +333,31 @@ if predict_button:
                     shap_values = explainer.shap_values(df_shap)
                     
                     if isinstance(shap_values, list):
-                        shap_vals = shap_values[1][0]
+                        shap_vals = shap_values[1]
                     else:
-                        shap_vals = shap_values[0]
+                        shap_vals = shap_values
                     
                     shap_vals = np.array(shap_vals).flatten()
                     
-                    shap_df = pd.DataFrame({
-                        'Feature': shap_feature_names,
-                        'Contribution': shap_vals
-                    }).sort_values('Contribution', ascending=True)
-                    
-                    fig_shap = px.bar(
-                        shap_df,
-                        x='Contribution',
-                        y='Feature',
-                        orientation='h',
-                        title='SHAP Feature Contributions',
-                        color='Contribution',
-                        color_continuous_scale='RdYlBu_r'
-                    )
-                    fig_shap.update_layout(height=350, margin=dict(l=20, r=20, t=40, b=20))
-                    st.plotly_chart(fig_shap, use_container_width=True)
+                    if len(shap_vals) != len(shap_feature_names):
+                        st.warning(f"SHAP values length ({len(shap_vals)}) doesn't match features ({len(shap_feature_names)})")
+                    else:
+                        shap_df = pd.DataFrame({
+                            'Feature': shap_feature_names,
+                            'Contribution': shap_vals
+                        }).sort_values('Contribution', ascending=True)
+                        
+                        fig_shap = px.bar(
+                            shap_df,
+                            x='Contribution',
+                            y='Feature',
+                            orientation='h',
+                            title='SHAP Feature Contributions',
+                            color='Contribution',
+                            color_continuous_scale='RdYlBu_r'
+                        )
+                        fig_shap.update_layout(height=350, margin=dict(l=20, r=20, t=40, b=20))
+                        st.plotly_chart(fig_shap, use_container_width=True)
                 except ImportError:
                     pass
                 except Exception as e:
