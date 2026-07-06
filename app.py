@@ -62,10 +62,12 @@ def preprocess_input(data, model_components):
 
     scaler = model_components.get("scaler")
     if scaler is not None:
-        try:
-            df[:] = scaler.transform(df.to_numpy())
-        except Exception as e:
-            st.warning(f"Scaling warning: {str(e)}")
+        numeric_cols = df.select_dtypes(include=['int64', 'float64']).columns.tolist()
+        if len(numeric_cols) > 0:
+            try:
+                df[numeric_cols] = scaler.transform(df[numeric_cols].to_numpy())
+            except Exception as e:
+                st.warning(f"Scaling warning: {str(e)}")
 
     return df
 
