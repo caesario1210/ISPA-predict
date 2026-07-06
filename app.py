@@ -34,27 +34,22 @@ def load_model():
         st.error(f"Error loading model: {str(e)}")
         st.stop()
 
-def predict_y(data, model_components):
-    """Make y predictions using the trained model"""
-    # Convert to DataFrame if needed
+def preprocess_input(data, model_components):
+    """Preprocess input data: encode categories, reorder columns, scale features"""
     if isinstance(data, dict):
         df = pd.DataFrame([data])
     else:
         df = data.copy()
-    
-    # Get components
-    model = model_components["model"]
-    scaler = model_components["scaler"]
+
     feature_names = model_components["feature_names"]
-    
-    # Apply encoding to categorical columns using available encoders
+
     categorical_encoders = {
         'Payment': model_components.get("payment_encoder"),
         'Village': model_components.get("village_encoder"),
         'Gender': model_components.get("gender_encoder"),
         'Patient': model_components.get("patient_encoder"),
     }
-    
+
     for col, encoder in categorical_encoders.items():
         if col in df.columns and encoder is not None:
             try:
@@ -62,30 +57,33 @@ def predict_y(data, model_components):
             except Exception as e:
                 st.error(f"Encoding error for '{col}': {str(e)}")
                 st.stop()
-    
-    # Scale numeric features if scaler is available
-    numeric_cols = df.select_dtypes(include=['int64', 'float64']).columns.tolist()
-    if scaler is not None and len(numeric_cols) > 0:
+
+    df = df[feature_names]
+
+    scaler = model_components.get("scaler")
+    if scaler is not None:
         try:
-            df[numeric_cols] = scaler.transform(df[numeric_cols])
+            df[:] = scaler.transform(df.to_numpy())
         except Exception as e:
             st.warning(f"Scaling warning: {str(e)}")
-    
-    # Ensure we only use features that the model was trained on
-    df_for_pred = df[feature_names].copy()
-    
-    # Make prediction
-    prediction = model.predict(df_for_pred)[0]
-    probabilities = model.predict_proba(df_for_pred)[0]
 
-    # Mapping diagnosis
+    return df
+
+def predict_y(data, model_components):
+    """Make y predictions using the trained model"""
+    model = model_components["model"]
+    df = preprocess_input(data, model_components)
+
+    prediction = model.predict(df)[0]
+    probabilities = model.predict_proba(df)[0]
+
     diagnosis_map = {
         0: "URTI",
         1: "LRTI"
     }
 
     prediction_label = diagnosis_map[prediction]
-    
+
     return {
         'prediction': int(prediction),
         'diagnosis': prediction_label,
@@ -321,25 +319,11 @@ if predict_button:
                 try:
                     import shap
                     st.subheader("🔍 Feature Contribution (SHAP)")
-                    # Prepare data for SHAP
-                    df_shap = pd.DataFrame([input_data])
-                    shap_encoders = {
-                        'Payment': model_components.get("payment_encoder"),
-                        'Village': model_components.get("village_encoder"),
-                        'Gender': model_components.get("gender_encoder"),
-                        'Patient': model_components.get("patient_encoder"),
-                    }
-                    for col, encoder in shap_encoders.items():
-                        if col in df_shap.columns and encoder is not None:
-                            df_shap[col] = encoder.transform(df_shap[col])
-                    shap_scaler = model_components.get("scaler")
-                    if shap_scaler is not None:
-                        numeric_cols = df_shap.select_dtypes(include=['int64', 'float64']).columns.tolist()
-                        df_shap[numeric_cols] = shap_scaler.transform(df_shap[numeric_cols])
-                    
-                    shap_model = model_components["model"]
+                    df_shap = preprocess_input(input_data, model_components)
                     shap_feature_names = model_components["feature_names"]
-                    shap_values = explainer.shap_values(df_shap[shap_feature_names])
+                    shap_model = model_components["model"]
+                    explainer = shap.TreeExplainer(shap_model)
+                    shap_values = explainer.shap_values(df_shap)
                     
                     if isinstance(shap_values, list):
                         shap_vals = shap_values[1][0]
@@ -380,9 +364,7 @@ with st.expander("📁 Batch Prediction (Upload CSV)", expanded=False):
             batch_df = pd.read_csv(uploaded_file)
             st.write(f"Uploaded **{len(batch_df)}** records. Columns: {list(batch_df.columns)}")
             
-            # Validate required columns
-            required_cols = ['Gender', 'Age_months', 'Patient', 'Weight', 'Height',
-                           'BMI', 'Systolic', 'Diastolic', 'Payment', 'Village']
+            required_cols = model_components["feature_names"]
             missing_cols = [c for c in required_cols if c not in batch_df.columns]
             
             if missing_cols:
