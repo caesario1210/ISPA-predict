@@ -60,14 +60,19 @@ def preprocess_input(data, model_components):
 
     df = df[feature_names]
 
+    for col in df.columns:
+        if df[col].dtype == 'object':
+            try:
+                df[col] = pd.factorize(df[col])[0]
+            except Exception as e:
+                st.warning(f"Encoding fallback warning for '{col}': {str(e)}")
+
     scaler = model_components.get("scaler")
     if scaler is not None:
-        numeric_cols = df.select_dtypes(include=['int64', 'float64']).columns.tolist()
-        if len(numeric_cols) > 0:
-            try:
-                df[numeric_cols] = scaler.transform(df[numeric_cols].to_numpy())
-            except Exception as e:
-                st.warning(f"Scaling warning: {str(e)}")
+        try:
+            df[:] = scaler.transform(df.to_numpy())
+        except Exception as e:
+            st.warning(f"Scaling warning: {str(e)}")
 
     return df
 
