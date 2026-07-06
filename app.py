@@ -337,6 +337,8 @@ if predict_button:
                     else:
                         shap_vals = shap_values[0]
                     
+                    shap_vals = np.array(shap_vals).flatten()
+                    
                     shap_df = pd.DataFrame({
                         'Feature': shap_feature_names,
                         'Contribution': shap_vals
@@ -415,7 +417,7 @@ with st.expander("📁 Batch Prediction (Upload CSV)", expanded=False):
 # Tampilkan histogram setelah encoding
 st.subheader("📈 Feature Histograms After Encoding")
 if os.path.exists("histogram_features.png"):
-    st.image("histogram_features.png", caption="All Features Histogram After Encoding", use_column_width=True)
+    st.image("histogram_features.png", caption="All Features Histogram After Encoding", use_container_width=True)
 else:
     st.info("Histogram image not available.")
 # Feature Importance section
